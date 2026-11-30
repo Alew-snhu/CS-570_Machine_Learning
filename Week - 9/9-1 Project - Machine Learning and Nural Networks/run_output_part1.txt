@@ -1,0 +1,108 @@
+
+==========================================================================
+CS 570 - 9-1 PROJECT, PART 1: k-NEAREST NEIGHBORS
+==========================================================================
+
+==========================================================================
+STEP 1: DATA EXPLORATION
+==========================================================================
+
+  Feature1 Feature2 Feature3 Feature4 Feature5 Feature6  Class
+0    vhigh    vhigh        2        2    small      low  unacc
+1    vhigh    vhigh        2        2    small      med  unacc
+2    vhigh    vhigh        2        2    small     high  unacc
+3    vhigh    vhigh        2        2      med      low  unacc
+4    vhigh    vhigh        2        2      med      med  unacc
+
+Shape: 1728 rows x 7 columns (6 features + 1 target), all dtype object
+Missing values: 0   Duplicate rows: 0
+  Feature1: 4 levels ['low', 'med', 'high', 'vhigh']  [OK]
+  Feature2: 4 levels ['low', 'med', 'high', 'vhigh']  [OK]
+  Feature3: 4 levels ['2', '3', '4', '5more']  [OK]
+  Feature4: 3 levels ['2', '4', 'more']  [OK]
+  Feature5: 3 levels ['small', 'med', 'big']  [OK]
+  Feature6: 3 levels ['low', 'med', 'high']  [OK]
+
+--- Class distribution ---
+       count  percent
+Class                
+unacc   1210    70.02
+acc      384    22.22
+good      69     3.99
+vgood     65     3.76
+Imbalance ratio: 18.6 : 1
+Possible combinations: 1728  |  rows present: 1728
+[figure] fig1_class_distribution.png
+[figure] fig2_feature_class_mix.png
+
+==========================================================================
+STEP 2: PREPROCESSING
+==========================================================================
+  Ordinal + MinMax   -> shape (1382, 6), range [0.00, 1.00]
+  One-hot            -> shape (1382, 21), range [0.00, 1.00]
+
+Stratified split -> train 1382 rows, test 346 rows
+
+==========================================================================
+STEP 3: BASELINE MODELS
+==========================================================================
+
+Majority class    : accuracy 0.6994  macro F1 0.2058
+Untuned kNN (k=5) : accuracy 0.9451  macro F1 0.8957
+
+==========================================================================
+STEP 4: GRID SEARCH WITH 5-FOLD CROSS-VALIDATION
+==========================================================================
+
+k = 1..30 x {uniform, distance} x {euclidean, manhattan, chebyshev}
+= 180 candidates x 5 folds = 900 fits per encoding, scored by macro F1.
+
+  Ordinal + MinMax   best CV macro F1 = 0.8906  {'metric': 'manhattan', 'n_neighbors': 8, 'weights': 'distance'}
+  One-hot            best CV macro F1 = 0.7335  {'metric': 'manhattan', 'n_neighbors': 9, 'weights': 'distance'}
+
+Selected encoding: Ordinal + MinMax
+[figure] fig3_k_tuning_curve.png
+[figure] supp_metric_comparison.png
+
+==========================================================================
+STEP 5: FINAL EVALUATION ON THE HELD-OUT TEST SET
+==========================================================================
+
+Final model: kNN, Ordinal + MinMax encoding, {'metric': 'manhattan', 'n_neighbors': 8, 'weights': 'distance'}
+
+Accuracy    : 0.9595
+Macro F1    : 0.8923
+Weighted F1 : 0.9588
+
+--- Per-class report ---
+              precision    recall  f1-score   support
+
+       unacc     0.9876    0.9835    0.9855       242
+         acc     0.8810    0.9610    0.9193        77
+        good     0.9167    0.7857    0.8462        14
+       vgood     1.0000    0.6923    0.8182        13
+
+    accuracy                         0.9595       346
+   macro avg     0.9463    0.8556    0.8923       346
+weighted avg     0.9614    0.9595    0.9588       346
+
+[figure] fig4_knn_confusion_matrix.png
+--- Confusion matrix (rows = true, cols = predicted) ---
+       unacc  acc  good  vgood
+unacc    238    4     0      0
+acc        3   74     0      0
+good       0    3    11      0
+vgood      0    3     1      9
+[figure] supp_knn_improvement.png
+
+Tuning changed accuracy 0.9451 -> 0.9595 (+1.45 pts) and macro F1 0.8957 -> 0.8923 (-0.34 pts)
+
+==========================================================================
+PART 1 SUMMARY
+==========================================================================
+Algorithm       : kNN (scikit-learn KNeighborsClassifier)
+Encoding        : Ordinal + MinMax
+Hyperparameters : {'metric': 'manhattan', 'n_neighbors': 8, 'weights': 'distance'}
+Validation      : stratified 5-fold CV inside GridSearchCV
+Test accuracy   : 0.9595
+Test macro F1   : 0.8923

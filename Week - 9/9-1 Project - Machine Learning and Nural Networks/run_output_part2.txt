@@ -1,0 +1,140 @@
+
+==========================================================================
+CS 570 - 9-1 PROJECT, PART 2: MULTILAYER PERCEPTRON
+==========================================================================
+
+==========================================================================
+STEP 1: PREPROCESSING FOR THE NEURAL NETWORK
+==========================================================================
+
+1728 rows, 0 missing values
+One-hot feature matrix: (1728, 21) (6 columns -> 21 binary inputs)
+Target encoded as: {'unacc': 0, 'acc': 1, 'good': 2, 'vgood': 3}
+
+==========================================================================
+STEP 2: TRAIN / VALIDATION / TEST SPLIT
+==========================================================================
+  Training   : 1036 rows (60%)
+  Validation :  346 rows (20%)
+  Test       :  346 rows (20%)
+
+Class proportions preserved by stratification (%):
+       train  validation   test
+unacc  70.08       69.94  69.94
+acc    22.20       22.25  22.25
+good    3.96        4.05   4.05
+vgood   3.76        3.76   3.76
+
+The validation set selects hyperparameters; the test set is scored once.
+
+==========================================================================
+STEP 3: BASELINE NEURAL NETWORK
+==========================================================================
+
+Initial hyperparameters:
+  hidden_layer_sizes   = (32,)
+  activation           = relu
+  solver               = adam
+  alpha                = 0.0001
+  learning_rate_init   = 0.001
+  batch_size           = 32
+  max epochs           = 400
+Output layer: 4 softmax units, cross-entropy loss.
+
+Trained 400 epochs in 2.9s
+Training accuracy   : 1.0000
+Validation accuracy : 0.9913
+Validation macro F1 : 0.9779
+Lowest validation loss 0.0195 at epoch 400. It never turns back upward, so this
+baseline is not overfitting in the classic sense; the gap to training accuracy
+is just 0.0087. The curves are flat from about epoch 100,
+which is why tuning switches on early stopping.
+[figure] fig5_mlp_learning_curves.png
+
+==========================================================================
+STEP 4: HYPERPARAMETER TUNING AGAINST THE VALIDATION SET
+==========================================================================
+
+Searching 60 configurations:
+  hidden_layer_sizes   [(16,), (32,), (64,), (64, 32), (128, 64)]
+  activation           ['relu', 'tanh']
+  alpha                [0.0001, 0.001, 0.01]
+  learning_rate_init   [0.001, 0.01]
+
+Each uses early stopping (10% internal split, patience 20) and is scored by
+macro F1 on the validation set, for the same reason as Part 1.
+
+Search finished in 18.4s
+
+--- Top 10 configurations by validation macro F1 ---
+architecture activation  alpha     lr  epochs_run  val_acc  val_macro_f1
+       64-32       relu 0.0100 0.0100          39   0.9942        0.9957
+      128-64       relu 0.0100 0.0100          31   0.9942        0.9887
+      128-64       tanh 0.0001 0.0100          43   0.9913        0.9865
+       64-32       relu 0.0010 0.0100          33   0.9855        0.9805
+      128-64       relu 0.0001 0.0100          33   0.9913        0.9772
+          32       relu 0.0010 0.0100          71   0.9855        0.9735
+       64-32       relu 0.0010 0.0010          94   0.9855        0.9735
+       64-32       relu 0.0001 0.0100          29   0.9798        0.9691
+       64-32       relu 0.0001 0.0010          75   0.9827        0.9689
+       64-32       tanh 0.0100 0.0100          52   0.9827        0.9613
+
+Best: {'hidden_layer_sizes': (64, 32), 'activation': 'relu', 'alpha': 0.01, 'learning_rate_init': 0.01}
+  validation macro F1 = 0.9957   accuracy = 0.9942
+
+--- Mean validation macro F1 by hyperparameter level ---
+  architecture 64-32=0.9547   128-64=0.9430   64=0.9054   32=0.8991   16=0.8918
+  activation   relu=0.9323   tanh=0.9054
+  alpha        0.001=0.9223   0.0001=0.9217   0.01=0.9124
+  lr           0.01=0.9485   0.001=0.8891
+[figure] fig6_mlp_tuning_results.png
+[figure] supp_mlp_architecture_effect.png
+
+==========================================================================
+STEP 5: FINAL NEURAL NETWORK - TEST SET EVALUATION
+==========================================================================
+
+Retrained on 1382 rows: converged in 26 epochs, 3620 trainable parameters
+
+Accuracy    : 0.9913
+Macro F1    : 0.9854
+Weighted F1 : 0.9914
+
+--- Per-class report ---
+              precision    recall  f1-score   support
+
+       unacc     0.9959    0.9959    0.9959       242
+         acc     0.9868    0.9740    0.9804        77
+        good     0.9333    1.0000    0.9655        14
+       vgood     1.0000    1.0000    1.0000        13
+
+    accuracy                         0.9913       346
+   macro avg     0.9790    0.9925    0.9854       346
+weighted avg     0.9915    0.9913    0.9914       346
+
+[figure] fig7_mlp_confusion_matrix.png
+--- Confusion matrix (rows = true, cols = predicted) ---
+       unacc  acc  good  vgood
+unacc    241    1     0      0
+acc        1   75     1      0
+good       0    0    14      0
+vgood      0    0     0     13
+[figure] fig8_model_comparison.png
+
+Tuning lifted validation macro F1 0.9779 -> 0.9957 (+1.78 pts)
+
+==========================================================================
+PART 2 SUMMARY
+==========================================================================
+Model           : MLPClassifier, 21 inputs -> 64-32 hidden -> 4 softmax outputs
+Activation      : relu
+Solver          : adam (cross-entropy loss, backpropagation)
+L2 penalty      : 0.01
+Learning rate   : 0.01
+Split           : 60 / 20 / 20 stratified train / validation / test
+Test accuracy   : 0.9913
+Test macro F1   : 0.9854
+
+Head to head on the same held-out test set:
+  kNN  accuracy 0.9595   macro F1 0.8923
+  MLP  accuracy 0.9913   macro F1 0.9854
